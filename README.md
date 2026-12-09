@@ -128,7 +128,15 @@ DSH 左侧栏「模型调度」
 3. `baseURL` 应为 `http://127.0.0.1:8096/v1`（本插件网关）。
 4. 重启 DSH，模型选择器里会出现本地模型。
 
-> `apiKeyEnv: LACI_LOCAL_API_KEY` 只是占位：本地网关不校验 key，环境变量有没有都行。
+> `apiKeyEnv: LACI_LOCAL_API_KEY` 的值是本地网关的占位 key（网关不校验它），但
+> **这个引用必须在 DSH 的凭据里存在且非空**：DSH 的 `llm-pi-ai` 在列出模型前会先解析
+> provider 声明的 `apiKeyEnv`，解析不到就抛 `MISSING_CREDENTIAL` 并返回空模型列表，
+> 整组模型随之从选择器里**静默消失**（不报错、不提示）。
+>
+> 正常流程不用手动处理：控制台生成 provider YAML 时会顺便把占位值写进
+> `%USERPROFILE%\.dsh\.credentials.yaml` 的 `refs:` 段（已有值不覆盖）。如果密钥被
+> 手动清掉了，也可以在 DSH 的「设置 → 模型」里给这条路由重新填一次 key。
+>
 > 只导出 `kind: chat` 的模型；`caps.tools=false` 的模型不会进列表（避免 DSH 静默降级）。
 
 ## 端口 / 数据

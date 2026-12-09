@@ -20,6 +20,7 @@ import os from 'node:os'
 import path from 'node:path'
 import * as registry from '../core/registry.mjs'
 import { cleanPath, hasSecret, saveSecret } from '../core/config.mjs'
+import { ensureRef, inspectRef, PLACEHOLDER_KEY } from '../core/dsh-credentials.mjs'
 import { getRuntimeManager, buildCommand } from '../core/runtime.mjs'
 import * as ledger from '../core/ledger.mjs'
 import { allocPort } from '../core/ports.mjs'
@@ -27,6 +28,11 @@ import * as importer from './import.mjs'
 
 const MAX_BODY = 4 * 1024 * 1024
 const RESERVED_PORTS = new Set([3101, 8095])
+
+/* DSH provider 的身份：生成 YAML 与写凭据必须共用同一份，否则引用对不上
+   （曾经 config.mjs 用 KVMM_LOCAL_API_KEY、界面模板用 LACI_LOCAL_API_KEY，两边分裂）。 */
+export const DSH_PROVIDER_ID = 'kvmem-local'
+export const DSH_API_KEY_REF = 'LACI_LOCAL_API_KEY'
 
 /** 同一时刻只允许一个原生对话框（用户点到第二次时给它一个明确回复，而不是排队弹两个） */
 let dialogPending = false
@@ -436,11 +442,11 @@ function buildDshYaml(config, overrides) {
     '- id: llm-pi-ai',
     '  config:',
     '    providers:',
-    '      kvmem-local:',
+    `      ${DSH_PROVIDER_ID}:`,
     '        displayName: LACI',
     '        api: openai-completions',
     `        baseURL: ${base}`,
-    '        apiKeyEnv: LACI_LOCAL_API_KEY',
+    `        apiKeyEnv: ${DSH_API_KEY_REF}`,
     '        models:'
   ]
 
@@ -884,7 +890,11 @@ export function createApi(config) {
             overrides.set(m.id, { maxContext: cfg.maxContext, maxTokens: cfg.maxTokens })
           }
         }
-        return sendJson(res, 200, { ok: true, ...buildDshYaml(config, overrides) })
+        const yaml = buildDshYaml(config, overrides)
+        /* 顺手把占位 key 写进 DSH 的凭据存储：缺了这个值，llm-pi-ai 的 listModels()
+           会因 MISSING_CREDENTIAL 返回空列表，整组模型在选择器里静默消失。 */
+        const credential = ensureRef(DSH_API_KEY_REF)
+        return sendJson(res, 200, { ok: true, ...yaml, credential: { ...credential, ref: DSH_API_KEY_REF } })
       }
 
       /* ---------- 网关健康 ---------- */
