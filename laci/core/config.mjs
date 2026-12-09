@@ -388,7 +388,9 @@ export const DEFAULT_CONFIG = deepFreeze({
   idleUnload: { intervalMs: 60000 },
   selfHeal: { afterFailures: 2, debounceMs: 90000 },
   stop: { graceMs: 5000 },
-  dsh: { providerId: 'kvmem-local', displayName: 'LACI', apiKeyEnv: 'KVMM_LOCAL_API_KEY' },
+  /* apiKeyEnv 必须与 control/api.mjs 的 DSH_API_KEY_REF 一致：曾用 KVMM_LOCAL_API_KEY，
+     与界面模板的 LACI_LOCAL_API_KEY 分裂，导致生成的 YAML 与自动写入的凭据对不上。 */
+  dsh: { providerId: 'kvmem-local', displayName: 'LACI', apiKeyEnv: 'LACI_LOCAL_API_KEY' },
 })
 
 /**
